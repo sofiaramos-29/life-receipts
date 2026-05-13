@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Life Receipts — Expense Tracker</title>
+    <style>
+      /* =====================================================
+         LIFE RECEIPTS — Thermal Receipt Expense Tracker
+         Single HTML file · Zero dependencies · Portfolio
+         ===================================================== */
+
+      :root {
+        --paper:      #f5f0e8;
+        --paper-alt:  #ede7d9;
+        --ink:        #2d2d2d;
+        --ink-muted:  #6b6b6b;
+        --rbg:        #faf7f0;
+        --rshadow:    rgba(0,0,0,0.10);
+        --kbody:      #222;
+        --kbtn:       #383838;
+        --kface:      #464646;
+        --kscr:       #0c1c0c;
+        --ktext:      #6fff6f;
+        --font:       'Courier New','IBM Plex Mono','Roboto Mono',monospace;
+        --ease:       cubic-bezier(0.23,1,0.32,1);
+      }
+      body.dark {
+        --paper:     #191919;
+        --paper-alt: #111;
+        --ink:       #dedede;
+        --ink-muted: #888;
+        --rbg:       #272727;
+        --rshadow:   rgba(0,0,0,0.45);
+        --kbody:     #d2d2d2;
+        --kbtn:      #aaa;
+        --kface:     #c2c2c2;
+      }
+
+      *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+      html { scroll-behavior:smooth; }
+
+      body {
+        font-family:var(--font);
+        background:var(--paper);
+        color:var(--ink);
+        min-height:100vh;
+        overflow-x:hidden;
+        transition:background .3s,color .3s;
+      }
+
+      /* Paper texture */
+      body::before {
+        content:'';
+        position:fixed; inset:0;
+        pointer-events:none; z-index:0;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='250' height='250' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        background-repeat:repeat; opacity:.65;
+      }
+      /* Faint ruled lines */
+      body::after {
+        content:'';
+        position:fixed; inset:0;
+        pointer-events:none; z-index:0;
+        background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,rgba(0,0,0,.013) 27px,rgba(0,0,0,.013) 28px);
+      }
+
+      /* ── HEADER ── */
+      .hdr {
+        position:sticky; top:0; z-index:200;
+        display:flex; align-items:center; justify-content:space-between;
+        padding:9px 18px; gap:10px;
+        background:#1c1c1c;
+        border-bottom:3px solid #0a0a0a;
+        box-shadow:0 3px 16px rgba(0,0,0,.55);
+      }
+      .brand-model { font-size:.5rem; letter-spacing:.25em; color:#555; text-transform:uppercase; }
+      .brand-name  { font-size:.8rem;  letter-spacing:.28em; color:#bbb; text-transform:uppercase; font-weight:bold; }
+
+      .hdr-btns { display:flex; gap:7px; flex-wrap:wrap; justify-content:center; }
+      .pbtn {
+        font-family:var(--font); font-size:.58rem; letter-spacing:.12em; text-transform:uppercase;
+        color:#999; background:#2c2c2c;
+        border:1px solid #484848; border-bottom:3px solid #111;
+        border-radius:4px; padding:5px 11px; cursor:pointer;
+        transition:all .12s; box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+        white-space:nowrap;
+      }
+      .pbtn:hover  { background:#363636; color:#ccc; }
+      .pbtn:active { border-bottom-width:1px; transform:translateY(2px); }
+
+      .led-wrap { display:flex; align-items:center; gap:6px; font-size:.5rem; color:#555; letter-spacing:.12em; text-transform:uppercase; flex-shrink:0; }
+      .led {
+        width:32px; height:17px; background:#1a1a1a;
+        border:1px solid #484848; border-radius:9px;
+        cursor:pointer; position:relative; transition:background .22s;
+      }
+      .led::after {
+        content:''; position:absolute; top:2px; left:2px;
+        width:11px; height:11px; background:#555; border-radius:50%;
+        transition:transform .22s,background .22s;
+      }
+      .led.on { background:#1e4a1e; }
+      .led.on::after { transform:translateX(15px); background:#6fff6f; box-shadow:0 0 6px #6fff6f88; }
+
+      /* ── PRINTER MOUTH ── */
+      .mouth {
+        max-width:480px; margin:0 auto; height:15px;
+        background:linear-gradient(to bottom,#1a1a1a,#2d2d2d);
+        border-radius:0 0 5px 5px; position:relative; z-index:10;
+      }
+      .mouth::after {
+        content:''; position:absolute; bottom:3px; left:22px; right:22px;
+        height:4px; background:#0f0f0f; border-radius:2px;
+        box-shadow:0 1px 6px rgba(0,0,0,.6);
+      }
+
+      /* ── COUNT STRIP ── */
+      .strip {
+        text-align:center; font-size:.6rem; letter-spacing:.18em;
+        color:var(--ink-muted); text-transform:uppercase;
+        padding:6px; position:relative; z-index:1; transition:color .3s;
+      }
+
+      /* ── PAPER FEED ── */
+      .feed {
+        max-width:480px; margin:0 auto;
+        padding:0 0 260px; position:relative; z-index:1;
+      }
+
+      /* Empty state */
+      .empty {
+        display:flex; flex-direction:column; align-items:center;
+        justify-content:center; padding:60px 20px; text-align:center;
+        opacity:.28; user-select:none;
+      }
+      .empty .ei { font-size:2.8rem; display:block; margin-bottom:14px; }
+      .empty p { font-size:.65rem; letter-spacing:.2em; text-transform:uppercase; line-height:2.4; }
+
+      /* ── RECEIPT GAP ── */
+      .rgap { height:24px; background:var(--paper); transition:background .3s; }
+
+      /* ── RECEIPT BLOCK ── */
+      .receipt {
+        background:var(--rbg); padding:20px 26px 16px;
+        position:relative; cursor:pointer;
+        will-change:transform,opacity;
+        animation:printIn .46s var(--ease) both;
+        color:var(--ink); transition:background .3s,color .3s;
+      }
+
+      /* Jagged top edge */
+      .receipt::before {
+        content:''; display:block; height:9px; margin:-20px -26px 14px;
+        background-color:var(--rbg);
+        background-image:
+          radial-gradient(circle at 7px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 19px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 31px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 43px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 55px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 67px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 79px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 91px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 103px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 115px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 127px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 139px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 151px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 163px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 175px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 187px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 199px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 211px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 223px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 235px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 247px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 259px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 271px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 283px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 295px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 307px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 319px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 331px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 343px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 355px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 367px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 379px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 391px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 403px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 415px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 427px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 439px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 451px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 463px 0,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 475px 0,var(--paper) 6px,transparent 6px);
+        transition:background-color .3s;
+      }
+
+      /* Jagged bottom edge */
+      .rtear {
+        height:9px; margin:14px -26px -16px;
+        background-color:var(--rbg);
+        background-image:
+          radial-gradient(circle at 7px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 19px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 31px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 43px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 55px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 67px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 79px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 91px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 103px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 115px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 127px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 139px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 151px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 163px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 175px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 187px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 199px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 211px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 223px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 235px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 247px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 259px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 271px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 283px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 295px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 307px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 319px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 331px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 343px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 355px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 367px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 379px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 391px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 403px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 415px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 427px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 439px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 451px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 463px 100%,var(--paper) 6px,transparent 6px),
+          radial-gradient(circle at 475px 100%,var(--paper) 6px,transparent 6px);
+        transition:background-color .3s;
+      }
+
+      /* Void hover hint */
+      .receipt:hover::after {
+        content:'× TAP TO VOID';
+        position:absolute; top:50%; left:50%;
+        transform:translate(-50%,-50%);
+        font-size:.58rem; letter-spacing:.2em;
+        color:rgba(180,40,40,.8);
+        background:rgba(250,247,240,.93);
+        padding:4px 12px;
+        border:1px dashed rgba(180,40,40,.35);
+        pointer-events:none; white-space:nowrap; z-index:2;
+      }
+      body.dark .receipt:hover::after { background:rgba(36,36,36,.93); }
+
+      /* Print-in animation */
+      @keyframes printIn {
+        from { transform:translateY(-24px) scaleY(.4); opacity:0; clip-path:inset(0 0 100% 0); }
+        to   { transform:none; opacity:1; clip-path:inset(0 0 0% 0); }
+      }
+
+      /* Tear-away animation */
+      @keyframes tearAway {
+        0%   { transform:scaleY(1) rotate(0); opacity:1; max-height:700px; transform-origin:bottom; }
+        28%  { transform:scaleY(.82) rotate(-1.2deg) translateX(-4px); opacity:.95; }
+        58%  { transform:scaleY(.28) rotate(2.2deg) translateX(5px); opacity:.45; }
+        100% { transform:scaleY(0) rotate(-2deg); opacity:0; max-height:0; padding:0; margin:0; }
+      }
+      .receipt.tearing {
+        animation:tearAway .54s cubic-bezier(.4,0,1,1) forwards !important;
+        pointer-events:none; overflow:hidden;
+      }
+
+      @media (prefers-reduced-motion:reduce) {
+        .receipt { animation:none; }
+        .receipt.tearing { animation:none !important; opacity:0; }
+      }
+
+      /* Receipt content */
+      .r-merchant {
+        text-align:center; font-size:1.22rem; font-weight:bold;
+        letter-spacing:.07em; text-transform:uppercase;
+        line-height:1.3; margin-bottom:7px; word-break:break-word;
+      }
+      .r-div  { font-size:.68rem; color:var(--ink-muted); overflow:hidden; white-space:nowrap; margin:5px 0; user-select:none; }
+      .r-dt   { font-size:.62rem; color:var(--ink-muted); margin-bottom:9px; }
+      .r-row  { display:flex; align-items:baseline; gap:3px; margin:2px 0; font-size:.7rem; }
+      .r-row .lbl  { flex-shrink:0; font-size:.62rem; }
+      .r-row .dots { flex:1; overflow:hidden; color:var(--ink-muted); font-size:.62rem; }
+      .r-row .amt  { flex-shrink:0; font-weight:bold; }
+      .r-sub  { font-size:.7rem; display:flex; justify-content:space-between; gap:4px; margin:7px 0 2px; }
+      .r-tax  { font-size:.6rem; color:var(--ink-muted); display:flex; justify-content:space-between; gap:4px; margin-bottom:5px; }
+      .r-tot  { font-size:.92rem; font-weight:bold; display:flex; justify-content:space-between; gap:4px; margin:5px 0; letter-spacing:.04em; }
+      .r-bc   { display:flex; align-items:flex-end; justify-content:center; height:34px; gap:1px; margin:10px 0 4px; overflow:hidden; }
+      .r-bar  { background:var(--ink); flex-shrink:0; transition:background .3s; }
+      .r-bcn  { text-align:center; font-size:.48rem; letter-spacing:.12em; color:var(--ink-muted); margin-bottom:4px; user-select:none; }
+      .r-roast{ text-align:center; font-style:italic; font-size:.62rem; color:var(--ink-muted); margin-top:6px; }
+
+      /* Z-Report overrides */
+      .receipt.zrpt .r-merchant { font-size:.95rem; letter-spacing:.22em; }
+      .zhdr { font-size:.54rem; text-align:center; letter-spacing:.2em; color:var(--ink-muted); text-transform:uppercase; margin-bottom:4px; }
+
+      /* ── POS TERMINAL ── */
+      .pos {
+        position:fixed; bottom:22px; right:22px; z-index:300;
+        width:214px; background:var(--kbody);
+        border-radius:10px 10px 14px 14px;
+        box-shadow:0 10px 30px rgba(0,0,0,.55),0 3px 8px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);
+        padding-bottom:12px; overflow:hidden; transition:background .3s;
+      }
+      .pos-top { background:#161616; padding:4px 10px; font-size:.42rem; letter-spacing:.22em; color:#383838; text-align:center; text-transform:uppercase; border-bottom:1px solid #0a0a0a; }
+
+      /* Screen */
+      .pos-scr {
+        background:var(--kscr); margin:8px 9px 5px; border-radius:5px;
+        padding:7px 9px 6px; border:1px solid #080808;
+        box-shadow:inset 0 2px 10px rgba(0,0,0,.7); min-height:58px;
+      }
+      .scr-lbl { font-size:.46rem; color:#2a6a2a; letter-spacing:.18em; text-transform:uppercase; margin-bottom:2px; font-family:var(--font); }
+      .scr-amt { font-family:var(--font); font-size:1.3rem; color:var(--ktext); letter-spacing:.04em; line-height:1.2; text-shadow:0 0 10px rgba(111,255,111,.28); min-height:1.5em; }
+      .scr-sub { font-family:var(--font); font-size:.54rem; color:#3a8a3a; letter-spacing:.08em; margin-top:3px; min-height:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+      /* Steps */
+      .pos-steps { display:flex; gap:4px; justify-content:center; margin:4px 9px 3px; }
+      .pstep { font-size:.4rem; letter-spacing:.14em; color:#404040; padding:2px 6px; border-radius:10px; border:1px solid #2e2e2e; text-transform:uppercase; transition:all .18s; font-family:var(--font); }
+      .pstep.on { color:#6fff6f; border-color:#2a6a2a; background:#0d1a0d; }
+
+      /* Category grid */
+      .pos-cats { display:flex; flex-wrap:wrap; gap:3px; margin:2px 9px; }
+      .ccat {
+        flex:1; min-width:26px; background:var(--kbtn);
+        border:1px solid rgba(0,0,0,.45); border-bottom:2px solid rgba(0,0,0,.55);
+        border-radius:4px; font-size:.88rem; padding:5px 2px;
+        cursor:pointer; text-align:center; transition:all .12s;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.07); line-height:1;
+      }
+      .ccat:hover  { background:#545454; }
+      .ccat:active { border-bottom-width:1px; transform:translateY(1px); }
+      .ccat.sel    { background:#1a4a1a; border-color:#2a7a2a; }
+
+      /* Desc input */
+      .pos-desc { display:none; margin:2px 9px; }
+      .pos-desc.vis { display:block; }
+      .pos-desc input {
+        font-family:var(--font); font-size:.67rem; width:100%;
+        background:#0d1a0d; color:#6fff6f;
+        border:1px solid #1a4a1a; border-radius:3px;
+        padding:5px 8px; outline:none; letter-spacing:.05em;
+      }
+      .pos-desc input::placeholder { color:#2a5a2a; }
+
+      /* Numpad */
+      .pos-num { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:3px 9px 0; }
+      .pk {
+        font-family:var(--font); font-size:.9rem; font-weight:bold;
+        background:var(--kface); color:#e0e0e0;
+        border:1px solid rgba(0,0,0,.4); border-bottom:3px solid rgba(0,0,0,.52);
+        border-radius:4px; padding:8px 4px; cursor:pointer;
+        text-align:center; user-select:none; transition:all .1s; line-height:1;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 1px 3px rgba(0,0,0,.3);
+      }
+      .pk:hover  { background:#585858; }
+      .pk:active { border-bottom-width:1px; transform:translateY(2px); box-shadow:none; }
+      .pk.ent    { grid-column:span 2; background:#1c3c1c; border-bottom-color:#0a1a0a; color:#6fff6f; font-size:.62rem; letter-spacing:.2em; }
+      .pk.ent:hover { background:#265026; }
+      .pk.clr    { background:#3c1c1c; border-bottom-color:#1a0a0a; color:#ff9898; font-size:.62rem; }
+      .pk.clr:hover { background:#522222; }
+
+      /* Shake on error */
+      @keyframes shake {
+        0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)} 40%{transform:translateX(5px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+      }
+      .shake { animation:shake .3s ease; }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar { width:5px; }
+      ::-webkit-scrollbar-track { background:var(--paper-alt); }
+      ::-webkit-scrollbar-thumb { background:rgba(100,100,100,.3); border-radius:3px; }
+
+      /* Responsive */
+      @media(max-width:540px) {
+        .feed { padding-bottom:290px; }
+        .pos  { right:8px; bottom:8px; width:190px; }
+        .scr-amt { font-size:1.1rem; }
+        .pk { padding:7px 3px; }
+      }
+      @media(max-width:380px) {
+        .pos { width:162px; }
+        .pk  { font-size:.78rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ── HEADER / CONTROL PANEL ── -->
+    <header class="hdr">
+      <div>
+        <div class="brand-model">LIFERX-2000 SERIES</div>
+        <div class="brand-name">Life&nbsp;Receipts</div>
+      </div>
+
+      <div class="hdr-btns">
+        <button class="pbtn" onclick="printZ()">[ PRINT Z-REPORT ]</button>
+        <button class="pbtn" onclick="clearAll()">[ CLEAR ROLL ]</button>
+      </div>
+
+      <div class="led-wrap">
+        <span>INK</span>
+        <div
+          class="led"
+          id="led"
+          onclick="toggleDark()"
+          role="switch"
+          aria-label="Dark mode"
+          aria-checked="false"
+        ></div>
+      </div>
+    </header>
+
+    <!-- Printer mouth -->
+    <div class="mouth" aria-hidden="true"></div>
+
+    <!-- Transaction count strip -->
+    <div class="strip" id="strip">
+      NO TRANSACTIONS &nbsp;—&nbsp; $0.00 SPENT
+    </div>
+
+    <!-- ── PAPER FEED ── -->
+    <main class="feed" id="feed" aria-label="Receipt roll">
+      <div class="empty" id="empty">
+        <span class="ei">🧾</span>
+        <p>NO RECEIPTS YET<br />ENTER AMOUNT ON<br />THE KEYPAD &nbsp;↘</p>
+      </div>
+    </main>
+
+    <!-- ── POS TERMINAL ── -->
+    <aside class="pos" aria-label="POS keypad">
+      <div class="pos-top">FISCAL SOLUTIONS INC.</div>
+
+      <div class="pos-scr">
+        <div class="scr-lbl" id="scrLbl">AMOUNT</div>
+        <div class="scr-amt" id="scrAmt">$0.00</div>
+        <div class="scr-sub" id="scrSub">ENTER AMOUNT</div>
+      </div>
+
+      <div class="pos-steps">
+        <div class="pstep on" id="st1">01&nbsp;AMT</div>
+        <div class="pstep" id="st2">02&nbsp;CAT</div>
+        <div class="pstep" id="st3">03&nbsp;DESC</div>
+      </div>
+
+      <!-- Category buttons (step 2) -->
+      <div class="pos-cats" id="cats" style="display:none">
+        <button class="ccat" data-c="food" onclick="selCat(this)" title="Food">
+          🍔
+        </button>
+        <button
+          class="ccat"
+          data-c="shopping"
+          onclick="selCat(this)"
+          title="Shopping"
+        >
+          🛍️
+        </button>
+        <button
+          class="ccat"
+          data-c="entertainment"
+          onclick="selCat(this)"
+          title="Entertainment"
+        >
+          🎬
+        </button>
+        <button
+          class="ccat"
+          data-c="transport"
+          onclick="selCat(this)"
+          title="Transport"
+        >
+          🚗
+        </button>
+        <button
+          class="ccat"
+          data-c="bills"
+          onclick="selCat(this)"
+          title="Bills"
+        >
+          📄
+        </button>
+        <button
+          class="ccat"
+          data-c="other"
+          onclick="selCat(this)"
+          title="Other"
+        >
+          ❓
+        </button>
+      </div>
+
+      <!-- Description (step 3) -->
+      <div class="pos-desc" id="desc">
+        <input
+          id="descIn"
+          type="text"
+          maxlength="38"
+          placeholder="DESCRIPTION..."
+          autocomplete="off"
+          spellcheck="false"
+          oninput="updScr()"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();ne()}"
+        />
+      </div>
+
+      <!-- Numpad -->
+      <div class="pos-num">
+        <button class="pk" onclick="np('7')">7</button>
+        <button class="pk" onclick="np('8')">8</button>
+        <button class="pk" onclick="np('9')">9</button>
+        <button class="pk" onclick="np('4')">4</button>
+        <button class="pk" onclick="np('5')">5</button>
+        <button class="pk" onclick="np('6')">6</button>
+        <button class="pk" onclick="np('1')">1</button>
+        <button class="pk" onclick="np('2')">2</button>
+        <button class="pk" onclick="np('3')">3</button>
+        <button class="pk" onclick="np('.')">.</button>
+        <button class="pk" onclick="np('0')">0</button>
+        <button class="pk clr" onclick="nc()">CLR</button>
+        <button class="pk ent" onclick="ne()">▶ ENTER</button>
+      </div>
+    </aside>
+
+    <script>
+      'use strict';
+
+      // ─── STATE ────────────────────────────────────────────
+      let expenses = JSON.parse(localStorage.getItem('lr-v2') || '[]');
+      let dark     = localStorage.getItem('lr-dark') === 'true';
+      let step=1, amt='', cat='', dec=false;
+      let audioCtx = null;
+
+      // ─── AUDIO ────────────────────────────────────────────
+      function AC(){if(!audioCtx)try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}return audioCtx}
+
+      function sndKey(){const c=AC();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=1100;g.gain.setValueAtTime(.04,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.055);o.start(c.currentTime);o.stop(c.currentTime+.06)}
+
+      function sndPrint(){const c=AC();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.type='sawtooth';o.frequency.setValueAtTime(200,c.currentTime);o.frequency.exponentialRampToValueAtTime(55,c.currentTime+.18);g.gain.setValueAtTime(.08,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.22);o.start(c.currentTime);o.stop(c.currentTime+.24);const o2=c.createOscillator(),g2=c.createGain();o2.connect(g2);g2.connect(c.destination);o2.frequency.value=880;g2.gain.setValueAtTime(.05,c.currentTime+.1);g2.gain.exponentialRampToValueAtTime(.001,c.currentTime+.22);o2.start(c.currentTime+.1);o2.stop(c.currentTime+.25)}
+
+      function sndRip(){const c=AC();if(!c)return;const n=Math.floor(c.sampleRate*.28),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.4)*.38;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.setValueAtTime(.55,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.28);s.connect(g);g.connect(c.destination);s.start(c.currentTime)}
+
+      // ─── LOOKUP TABLES ────────────────────────────────────
+      const CAT={food:'FOOD/DINING',shopping:'SHOPPING',entertainment:'ENTERTAINMENT',transport:'TRANSPORTATION',bills:'BILLS/UTILITIES',other:'MISC/OTHER'};
+      const TAX={food:'POOR DECISIONS TAX',shopping:'IMPULSE CONTROL SURCHARGE',entertainment:'ADULTING AVOIDANCE FEE',transport:'GASLIGHTING LEVY',bills:'EXISTING WHILE ALIVE TAX',other:'MYSTERY SHAME LEVY'};
+      const ROAST={
+        food:         ["Eating your feelings again?","That's not a salad.","Emotional support meal.","Hunger solved. Dignity pending.","Nutritional investment. Sure."],
+        shopping:     ["Retail therapy is still therapy.","You needed this... right?","Another package incoming.","Your future self has concerns.","Filed under 'necessary'."],
+        entertainment:["Productivity called. Missed it.","Netflix counts as a hobby.","Highly irresponsible. Probably worth it.","Skills: untouched.","Screen time rising."],
+        transport:    ["Going somewhere important? Doubt it.","Gas stations love you.","At least you arrived.","Carbon footprint expanding.","Distance: acquired."],
+        bills:        ["The cost of being alive.","Electricity isn't free, sadly.","Society says pay up. You did.","Adulting tax applied.","Functioning adult: confirmed."],
+        other:        ["What even was this?","Highly questionable.","Kept for tax purposes. Maybe.","No further comment.","Your future self will wonder."],
+      };
+
+      // ─── HELPERS ──────────────────────────────────────────
+      const fmt = n => '$'+n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+      const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const rnd = a => a[Math.floor(Math.random()*a.length)];
+
+      function fmtDate(ts){
+        const d=new Date(ts),mo=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+        const dd=String(d.getDate()).padStart(2,'0'),h24=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');
+        return `${mo[d.getMonth()]} ${dd}, ${d.getFullYear()} \u2022 ${h24%12||12}:${m} ${h24>=12?'PM':'AM'}`;
+      }
+
+      function barcodeHTML(){
+        const bars=[];let w=0;
+        while(w<180){const bw=Math.random()<.28?1:Math.random()<.55?2:3,bh=15+Math.random()*18,op=(0.55+Math.random()*.45).toFixed(2);
+        bars.push(`<div class="r-bar" style="width:${bw}px;height:${bh}px;opacity:${op}"></div>`);
+        w+=bw+1;if(Math.random()<.14){bars.push('<div style="width:2px"></div>');w+=2}}
+        return bars.join('');
+      }
+
+      // ─── RECEIPT HTML ─────────────────────────────────────
+      function receiptHTML(e){
+        const tax=e.amount*.087,total=e.amount+tax;
+        return`<div class="r-merchant">${esc(e.desc)}</div>
+      <div class="r-div">----------------------------------------</div>
+      <div class="r-dt">${fmtDate(e.ts)}</div>
+      <div class="r-row"><span class="lbl">${CAT[e.cat]||'MISC/OTHER'}</span><span class="dots">&nbsp;.................&nbsp;</span><span class="amt">${fmt(e.amount)}</span></div>
+      <div class="r-div">- - - - - - - - - - - - - - - - - - - -</div>
+      <div class="r-sub"><span>SUBTOTAL</span><span>${fmt(e.amount)}</span></div>
+      <div class="r-tax"><span>${TAX[e.cat]||'MYSTERY SHAME LEVY'}</span><span>${fmt(tax)}</span></div>
+      <div class="r-div">- - - - - - - - - - - - - - - - - - - -</div>
+      <div class="r-tot"><span>TOTAL</span><span>${fmt(total)}</span></div>
+      <div class="r-div">========================================</div>
+      <div class="r-bc">${barcodeHTML()}</div>
+      <div class="r-bcn">${e.id.slice(-12).padStart(12,'0').match(/.{4}/g).join(' ')}</div>
+      <div class="r-div">----------------------------------------</div>
+      <div class="r-roast">~ ${esc(e.roast)} ~</div>
+      <div class="rtear"></div>`;
+      }
+
+      // ─── ADD RECEIPT ──────────────────────────────────────
+      function addReceipt(e){
+        const feed=document.getElementById('feed');
+        document.getElementById('empty').style.display='none';
+        const gap=document.createElement('div'); gap.className='rgap';
+        const el=document.createElement('article'); el.className='receipt'; el.dataset.id=e.id;
+        el.innerHTML=receiptHTML(e);
+        el.addEventListener('click',()=>delReceipt(e.id));
+        feed.appendChild(gap); feed.appendChild(el);
+        setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'end'}),70);
+      }
+
+      // ─── DELETE RECEIPT ───────────────────────────────────
+      function delReceipt(id){
+        const el=document.querySelector(`.receipt[data-id="${id}"]`);
+        if(!el||el.classList.contains('tearing'))return;
+        sndRip(); el.classList.add('tearing');
+        setTimeout(()=>{
+          const g=el.previousElementSibling;
+          if(g&&g.classList.contains('rgap'))g.remove();
+          el.remove();
+          expenses=expenses.filter(x=>x.id!==id);
+          save(); updStrip();
+          if(!expenses.length)document.getElementById('empty').style.display='';
+        },570);
+      }
+
+      // ─── Z-REPORT ─────────────────────────────────────────
+      function printZ(){
+        sndPrint();
+        const now=new Date(),MO=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+        const period=MO[now.getMonth()]+' '+now.getFullYear();
+        const tots={};let gt=0;
+        expenses.forEach(e=>{tots[e.cat]=(tots[e.cat]||0)+e.amount;gt+=e.amount});
+        const rows=Object.entries(tots).map(([c,v])=>
+          `<div class="r-row"><span class="lbl">${CAT[c]||c}</span><span class="dots">&nbsp;...............&nbsp;</span><span class="amt">${fmt(v)}</span></div>`
+        ).join('')||'<div class="r-dt">NO TRANSACTIONS ON RECORD</div>';
+        const avg=expenses.length?gt/expenses.length:0;
+        const ZR=["A month you'll never get back.","Look at this financial carnage.","Economists are baffled.","Your future self is disappointed.","Outstanding. Truly.","Budget? Never heard of it."];
+        const feed=document.getElementById('feed');
+        document.getElementById('empty').style.display='none';
+        const gap=document.createElement('div'); gap.className='rgap';
+        const el=document.createElement('article'); el.className='receipt zrpt';
+        el.innerHTML=`<div class="zhdr">*** END OF PERIOD SUMMARY ***</div>
+      <div class="r-merchant">Z-REPORT</div>
+      <div class="r-div">========================================</div>
+      <div class="r-dt">PERIOD: ${period}</div>
+      <div class="r-div">----------------------------------------</div>
+      ${rows}
+      <div class="r-div">- - - - - - - - - - - - - - - - - - - -</div>
+      <div class="r-sub"><span>TOTAL REGRETS</span><span>${fmt(gt)}</span></div>
+      <div class="r-tax"><span>TRANSACTIONS</span><span>${String(expenses.length).padStart(4,'0')}</span></div>
+      <div class="r-tax"><span>AVG IMPULSE SIZE</span><span>${fmt(avg)}</span></div>
+      <div class="r-div">========================================</div>
+      <div class="r-bc">${barcodeHTML()}</div>
+      <div class="r-bcn">Z ${Date.now().toString().slice(-10)}</div>
+      <div class="r-div">----------------------------------------</div>
+      <div class="r-roast">~ ${rnd(ZR)} ~</div>
+      <div class="rtear"></div>`;
+        el.addEventListener('click',()=>{sndRip();el.classList.add('tearing');setTimeout(()=>{const g=el.previousElementSibling;if(g&&g.classList.contains('rgap'))g.remove();el.remove()},570)});
+        feed.appendChild(gap);feed.appendChild(el);
+        setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'end'}),70);
+      }
+
+      // ─── CLEAR ALL ────────────────────────────────────────
+      function clearAll(){
+        if(!expenses.length)return;
+        if(!confirm('VOID ALL RECEIPTS?\nThis will clear the entire roll.'))return;
+        const feed=document.getElementById('feed'),empty=document.getElementById('empty');
+        Array.from(feed.children).forEach(c=>{if(c!==empty)c.remove()});
+        expenses=[];save();updStrip();empty.style.display='';
+      }
+
+      // ─── SCREEN UPDATE ────────────────────────────────────
+      function updScr(){
+        const a=document.getElementById('scrAmt'),s=document.getElementById('scrSub'),l=document.getElementById('scrLbl');
+        if(step===1){l.textContent='AMOUNT';a.textContent=amt?'$'+amt:'$0.00';s.textContent='ENTER AMOUNT';}
+        else if(step===2){l.textContent='CATEGORY';a.textContent='$'+parseFloat(amt).toFixed(2);s.textContent=cat?CAT[cat]:'SELECT CATEGORY ▼';}
+        else{l.textContent='DESCRIPTION';a.textContent='$'+parseFloat(amt).toFixed(2);const v=document.getElementById('descIn').value;s.textContent=v||'TYPE DESC + ENTER ▼';}
+        document.getElementById('st1').classList.toggle('on',step===1);
+        document.getElementById('st2').classList.toggle('on',step===2);
+        document.getElementById('st3').classList.toggle('on',step===3);
+      }
+
+      // ─── NUMPAD ───────────────────────────────────────────
+      function np(ch){
+        sndKey();
+        if(step!==1)return;
+        if(ch==='.'){if(dec)return;dec=true;if(!amt)amt='0';amt+='.';}
+        else{if(dec&&(amt.split('.')[1]||'').length>=2)return;if(amt.length>=10)return;amt=amt==='0'&&ch!=='.'?ch:amt+ch;}
+        updScr();
+      }
+
+      function nc(){
+        sndKey();
+        if(step===3){document.getElementById('descIn').value='';updScr();return;}
+        amt='';cat='';dec=false;step=1;
+        document.getElementById('cats').style.display='none';
+        document.getElementById('desc').classList.remove('vis');
+        document.getElementById('descIn').value='';
+        document.querySelectorAll('.ccat').forEach(b=>b.classList.remove('sel'));
+        updScr();
+      }
+
+      function ne(){
+        sndKey();
+        if(step===1){
+          if(!parseFloat(amt)||parseFloat(amt)<=0){shake();return;}
+          step=2;
+          document.getElementById('cats').style.display='flex';
+          document.getElementById('pos-num') // numpad stays
+          updScr();return;
+        }
+        if(step===2){if(!cat){shake();return;}step=3;document.getElementById('desc').classList.add('vis');document.getElementById('cats').style.display='none';document.getElementById('descIn').value='';setTimeout(()=>document.getElementById('descIn').focus(),40);updScr();return;}
+        if(step===3){
+          const raw=document.getElementById('descIn').value.trim();
+          const desc=(raw||CAT[cat]).toUpperCase().slice(0,38);
+          const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),amount:Math.round(parseFloat(amt)*100)/100,cat,desc,ts:Date.now(),roast:rnd(ROAST[cat]||ROAST.other)};
+          expenses.push(e);save();addReceipt(e);sndPrint();updStrip();
+          amt='';cat='';dec=false;step=1;
+          document.getElementById('cats').style.display='none';
+          document.getElementById('desc').classList.remove('vis');
+          document.getElementById('descIn').value='';
+          document.querySelectorAll('.ccat').forEach(b=>b.classList.remove('sel'));
+          updScr();
+        }
+      }
+
+      function selCat(btn){sndKey();document.querySelectorAll('.ccat').forEach(b=>b.classList.remove('sel'));btn.classList.add('sel');cat=btn.dataset.c;updScr();}
+
+      function shake(){const el=document.getElementById('scrAmt');el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),360);}
+
+      // ─── DARK MODE ────────────────────────────────────────
+      function toggleDark(){dark=!dark;document.body.classList.toggle('dark',dark);const l=document.getElementById('led');l.classList.toggle('on',dark);l.setAttribute('aria-checked',dark);localStorage.setItem('lr-dark',dark);}
+
+      // ─── STRIP ────────────────────────────────────────────
+      function updStrip(){
+        const t=expenses.reduce((s,e)=>s+e.amount,0),n=expenses.length;
+        document.getElementById('strip').textContent=n?`${n} RECEIPT${n!==1?'S':''} \u2014 ${fmt(t)} TOTAL`:'NO TRANSACTIONS \u2014 $0.00 SPENT';
+      }
+
+      // ─── PERSISTENCE ─────────────────────────────────────
+      function save(){try{localStorage.setItem('lr-v2',JSON.stringify(expenses))}catch(e){}}
+
+      // ─── KEYBOARD ────────────────────────────────────────
+      document.addEventListener('keydown',e=>{
+        const focused=document.activeElement===document.getElementById('descIn');
+        if(focused)return;
+        if(e.key>='0'&&e.key<='9'){e.preventDefault();np(e.key);}
+        else if(e.key==='.'){e.preventDefault();np('.');}
+        else if(e.key==='Enter'){e.preventDefault();ne();}
+        else if(e.key==='Backspace'||e.key==='Escape'){e.preventDefault();nc();}
+      });
+
+      // ─── INIT ─────────────────────────────────────────────
+      (function(){
+        if(dark){document.body.classList.add('dark');const l=document.getElementById('led');l.classList.add('on');l.setAttribute('aria-checked','true');}
+        if(expenses.length){document.getElementById('empty').style.display='none';expenses.forEach(addReceipt);}
+        updScr();updStrip();
+      })();
+    </script>
+  </body>
+</html>
